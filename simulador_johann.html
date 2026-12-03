@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="pt">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Simulador Neander 2024 - Marcelo Johann</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <header>
+        <h1>Inf.UFRGS - Simulador NEANDER 2024 - M.Johann & Chat GPT-4</h1>
+        <h2>
+&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;&mdash;
+ em memória de Raul F. Weber</h2>
+    </header>
+
+    <div class="container">
+
+        <div class="memory" id="leftMemory" tabindex="0"></div>
+        <div class="processor">
+            <div id="registers">
+                <div>AC: <input type="text" id="accumulatorInput" class="register-input">
+                    &nbsp;&nbsp;PC: <input type="text" id="pcInput" class="register-input">
+                </div>
+                <div id="binaryLamps">
+                    <div id="binaryAC"></div>
+                    &nbsp;&nbsp;
+                    <div id="binaryPC"></div>
+                </div>
+                <div>
+                    Flag N: <input type="checkbox" id="nFlag" onclick="return false;">
+                    Flag Z: <input type="checkbox" id="zFlag" onclick="return false;">
+		</div>
+
+                <div class="spaced-line">
+                    RI: <input type="text" id="riInput" readonly class="register-input">
+                    <span id="lastMnemonic" class="sidenote-color">(last instruction)</span>
+                </div>
+           
+                <div class="sidenote-color">
+                    Instruções: <span id="instruction-counter">0</span><br>
+                    Acessos: <span id="access-counter">0</span>
+                </div>
+                
+            </div>
+            <div class="spaced-line" id="controls">
+                <button onclick="changeDisplayMode()">(Dec/Hex)</button>
+                <button onclick="resetAllButton()">Reset</button>
+
+                <button onclick="executeInstruction()">1-Step</button>
+                <button onclick="runProgram()">Run/Stop</button>
+            </div>
+            <div class="quickref"> 
+                <div id="quickref1">
+    	<!-- 
+	will be filled by the javascript simulator in hex or decimal
+	-->
+		</div>
+            </div>
+            <div class="spaced-line">Breakpoint: <input type="text" id="breakPoint" class="register-input"> </div>
+	    <div><button id="exportImportBtn">Export/Import Memory</button>
+    		&nbsp;&nbsp;<button onclick="openHelpWindow()">Help/Ajuda</button>
+	    </div>
+        </div>
+        <div class="memory" id="rightMemory" tabindex="0"></div>
+
+    </div>
+
+    <footer>
+        <div id="log"></div>
+    </footer>
+
+    <div class="references">
+        <a href="https://www.inf.ufrgs.br/arq/wiki/doku.php?id=neander">
+            Wiki UFRGS do Computador Neander: arquitetura, simulador, referências</a><br>
+        Código simulador simples por linha de comando:
+        <a href="neander2024.c">neander2024.c</a>
+        <a href="memory.c">memory.c</a>
+    </div>
+
+    <!-- Custom Modal for Export/Import Memory -->
+    <div id="memoryModal" class="modal" style="display:none;">
+        <div class="modal-content">
+            <span class="close" onclick="closeMemoryModal()">&times;</span>
+            <p>Copie memória para exportar, substitua para importar (em decimal), <br>
+		ou então carregue ou salve arquivo no formato Neander/Daedalus (.mem):</p>
+            <textarea id="memoryTextarea" rows="18" cols="80"></textarea><br>
+		<div style="display: flex; justify-content: space-around">
+		<div  style="flex-grow: 2;">
+            <button onclick="submitMemoryModal()">Import</button>
+            <button onclick="eraseMemoryModal()">Erase</button>
+            <button onclick="closeMemoryModal()">Close</button>
+		</div>
+	    <input type="file" id="inputLoadMem">
+            <button onclick="downloadMemoryModal()">Download .mem</button>
+		</div>
+        </div>
+    </div>
+
+<!-- Custom Prompt Modal -->
+<div id="promptModal" class="prompt-modal hidden">
+  <div class="prompt-modal-content">
+    <span class="sidenote-color">Digite um novo valor para o endereço de memória:</span><br>
+    <span id="mem-edit-pos">0x00</span>
+    <input class="register-input" type="text" id="promptInput">
+    <button onclick="submitPromptModal()">OK</button>
+    <button onclick="closePromptModal()">Cancel</button>
+  </div>
+</div>
+
+    <script src="neander.js"></script>
+
+
+</body>
+
+</html>
