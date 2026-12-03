@@ -104,15 +104,17 @@ function corrigir(arquivo, problema = 'chars-1') {
   try {
     r = executar(lerMem(arquivo));
   } catch (e) {
-    return { ...base, comentario: e.message };
+    return { ...base, comentario: e.message + ' Mapeamento: indisponível.' };
   }
-  if (!r.ok) return { ...base, comentario: r.erro };
+  if (!r.ok) return { ...base, comentario: r.erro + ' Mapeamento: indisponível.' };
   const candidatos = [...r.acessados].sort((a, b) => a - b);
   const mapa = mapear(esperado, r.memoria, candidatos);
   const acertos = Object.keys(mapa).length;
   const erradas = nomes.filter((n) => !(n in mapa));
+  const mapeamento = Object.entries(mapa).map(([nome, addr]) => nome + '=' + addr).join(', ') || 'nenhum';
   const comentario = erradas.length === 0 ? 'OK' :
     'Erro em: ' + erradas.map((n) => n + ' (esperado ' + esperado[n] + ')').join(', ') +
+    '. Mapeamento parcial variável→endereço: ' + mapeamento +
     '. Valores finais nas posições acessadas: ' + candidatos.map((a) => a + '=' + s8(r.memoria[a])).join(' ');
   return { total: nomes.length, acertos, nota: +(10 * acertos / nomes.length).toFixed(2), correto: erradas.length === 0, mapa, esperado, comentario };
 }
