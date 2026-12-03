@@ -61,7 +61,7 @@ function executar(memoria) {
     const op = get('Memory[PC]') & 0xF0;
     if (op === HLT) return { ok: true, memoria: get('Memory.slice()'), acessados };
     const estado = pc + ':' + get('accumulator') + ':' + get('flagN') + get('flagZ') + get('Memory.join()');
-    if (op === 0xF0 || vistos.has(estado)) return { ok: false, erro: 'Programa em laço infinito.' };
+    if (vistos.has(estado)) return { ok: false, erro: 'Programa em laço infinito.' };
     vistos.add(estado);
     vm.runInContext('executeInstruction()', ctx);
     const addr = get('OpAddr');
@@ -72,49 +72,84 @@ function executar(memoria) {
 }
 const HLT = 0xF0;
 
-// Procura atribuição injetiva variável -> endereço tal que o valor final confira
+// Procura a atribuição injetiva variável -> endereço que maximiza o número de variáveis com valor final correto
 function mapear(esperado, finalMem, candidatos) {
   const nomes = Object.keys(esperado);
   const usados = new Set();
-  const mapa = {};
+  const atual = {};
+  let melhor = {};
   function rec(i) {
-    if (i === nomes.length) return true;
+    if (Object.keys(atual).length > Object.keys(melhor).length) melhor = { ...atual };
+    if (i === nomes.length || Object.keys(melhor).length === nomes.length) return;
     for (const addr of candidatos) {
       if (usados.has(addr) || finalMem[addr] !== (esperado[nomes[i]] & 0xFF)) continue;
-      usados.add(addr); mapa[nomes[i]] = addr;
-      if (rec(i + 1)) return true;
-      usados.delete(addr); delete mapa[nomes[i]];
+      usados.add(addr); atual[nomes[i]] = addr;
+      rec(i + 1);
+      usados.delete(addr); delete atual[nomes[i]];
     }
-    return false;
+    rec(i + 1); // variável i sem endereço correto
   }
-  return rec(0) ? mapa : null;
+  rec(0);
+  return melhor;
 }
 
+// Corrige um .mem; nota proporcional às variáveis com valor final correto (0 a 10)
 function corrigir(arquivo, problema = 'chars-1') {
   const p = PROBLEMAS[problema];
   if (!p) throw new Error('Problema desconhecido: ' + problema);
   const esperado = p.variaveis();
-  const r = executar(lerMem(arquivo));
-  if (!r.ok) return { correto: false, motivo: r.erro, esperado };
+  const nomes = Object.keys(esperado);
+  const base = { total: nomes.length, acertos: 0, nota: 0, correto: false, mapa: {}, esperado };
+  let r;
+  try {
+    r = executar(lerMem(arquivo));
+  } catch (e) {
+    return { ...base, comentario: e.message };
+  }
+  if (!r.ok) return { ...base, comentario: r.erro };
   const candidatos = [...r.acessados].sort((a, b) => a - b);
   const mapa = mapear(esperado, r.memoria, candidatos);
-  if (mapa) return { correto: true, mapa, esperado };
-  return {
-    correto: false,
-    motivo: 'Não foi encontrada posição de memória acessada pelo programa para cada variável com o valor final esperado.',
-    esperado,
-    valoresFinais: Object.fromEntries(candidatos.map((a) => [a, s8(r.memoria[a])])),
-  };
+  const acertos = Object.keys(mapa).length;
+  const erradas = nomes.filter((n) => !(n in mapa));
+  const comentario = erradas.length === 0 ? 'OK' :
+    'Erro em: ' + erradas.map((n) => n + ' (esperado ' + esperado[n] + ')').join(', ') +
+    '. Valores finais nas posições acessadas: ' + candidatos.map((a) => a + '=' + s8(r.memoria[a])).join(' ');
+  return { total: nomes.length, acertos, nota: +(10 * acertos / nomes.length).toFixed(2), correto: erradas.length === 0, mapa, esperado, comentario };
 }
 
-module.exports = { corrigir, lerMem, PROBLEMAS };
+const csv = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+
+// Corrige todos os .mem de um diretório e devolve o CSV (nome,acertos,total,nota,comentario)
+function corrigirLote(diretorio, problema = 'chars-1') {
+  const arquivos = fs.readdirSync(diretorio).filter((f) => f.toLowerCase().endsWith('.mem')).sort();
+  const linhas = ['aluno,acertos,total,nota,comentario'];
+  for (const f of arquivos) {
+    const r = corrigir(path.join(diretorio, f), problema);
+    linhas.push([csv(path.basename(f, path.extname(f))), r.acertos, r.total, r.nota, csv(r.comentario)].join(','));
+  }
+  return { csv: linhas.join('\n') + '\n', quantidade: arquivos.length };
+}
+
+module.exports = { corrigir, corrigirLote, lerMem, PROBLEMAS };
 
 if (require.main === module) {
-  const [arquivo, problema] = process.argv.slice(2);
-  if (!arquivo) { console.error('Uso: node corretor.js <arquivo.mem> [problema]'); process.exit(2); }
+  const args = process.argv.slice(2);
+  const i = args.indexOf('-o');
+  const saida = i >= 0 ? args.splice(i, 2)[1] : 'notas.csv';
+  const [alvo, problema] = args;
+  if (!alvo) {
+    console.error('Uso: node corretor.js <arquivo.mem | diretório> [problema] [-o notas.csv]');
+    process.exit(2);
+  }
   try {
-    const res = corrigir(arquivo, problema);
-    console.log(JSON.stringify(res, null, 2));
-    process.exit(res.correto ? 0 : 1);
+    if (fs.statSync(alvo).isDirectory()) {
+      const res = corrigirLote(alvo, problema);
+      fs.writeFileSync(saida, res.csv);
+      console.log(res.quantidade + ' envios corrigidos; notas em ' + saida);
+    } else {
+      const res = corrigir(alvo, problema);
+      console.log(JSON.stringify(res, null, 2));
+      process.exit(res.correto ? 0 : 1);
+    }
   } catch (e) { console.error(e.message); process.exit(2); }
 }
