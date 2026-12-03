@@ -11,6 +11,8 @@ Créditos ao prof. Marcelo Johann.
 
 `node corretor.js <arquivo.mem> [problema]` executa o `.mem` do aluno na engine do simulador (`neander.js`) e confere apenas os valores finais das variáveis do enunciado (problema padrão `chars-1`: `char a = 10; char b = -1; char c = a - b; char d = a & b;`). Os endereços das variáveis não são fixos: o corretor procura, entre as posições acessadas pelo programa, uma atribuição de endereços distintos cujo valor final confira. Saída em JSON com o mapeamento encontrado; código de saída 0 se correto, 1 se incorreto. Aceita `.mem` binário (Download .mem) ou texto.
 
+Se o primeiro argumento for um diretório, o corretor corrige todos os `.mem` dele (um por aluno, nome do aluno = nome do arquivo) e grava `notas.csv` (ou o arquivo dado em `-o`) com as colunas `aluno,acertos,total,nota,comentario`. A nota (0 a 10) é proporcional ao número de variáveis com valor final correto, e o comentário destaca as variáveis erradas com o valor esperado e o mapeamento parcial variável→endereço. Se o arquivo for inválido ou a execução não terminar, o mapeamento será indicado como indisponível. Exemplo: `node corretor.js envios/ chars-1 -o notas.csv`.
+
 ## Guia rápido do NEANDER
 
 O NEANDER é um processador didático de arquitetura simples. Consulte também a [página de referência do NEANDER](https://www.inf.ufrgs.br/arq/wiki/doku.php?id=neander).
