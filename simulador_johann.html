@@ -46,6 +46,7 @@
             </div>
             <div class="spaced-line" id="controls">
                 <button onclick="changeDisplayMode()">(Dec/Hex)</button>
+                <label title="Em decimal, exibe memória e AC como inteiro com sinal"><input type="checkbox" id="signedToggle" checked onchange="changeSignedMode(this.checked)"> Com sinal</label>
                 <button onclick="resetAllButton()">Reset</button>
 
                 <button onclick="executeInstruction()">1-Step</button>

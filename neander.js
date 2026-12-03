@@ -26,6 +26,7 @@ const OPCODES = {
 
 // Destructuring - Assume-se que os OPCODES já foram definidos
 const { NOP, STA, LDA, ADD, OR, AND, NOT, JMP, JN, JZ, HLT } = OPCODES;
+let signedMode = true;  // em DEC, dados com sinal
 let displayMode = "HEX";  // HEX ou DEC
 
 // Nomes dos opcodes para exibição, se instrução tem endereço, e acessos
@@ -193,7 +194,7 @@ function initializeMemoryDisplay(memoryID) {
     {
     const memoryDiv = document.createElement('div');
     const address = formatRegister(i);
-    const content = formatRegister(Memory[i]);
+    const content = formatData(Memory[i]);
     memoryDiv.className = 'memory-cell';
     memoryDiv.setAttribute('data-address', i.toString());
     memoryDiv.textContent = `${address}: ${content}`;
@@ -222,7 +223,7 @@ function updateMemoryDisplay(memoryID) {
   for (let i = 0; i < memoryDivs.length; i++) {
     const memoryDiv = memoryDivs[i];
     const address = formatRegister(i);
-    const content = formatRegister(Memory[i]);
+    const content = formatData(Memory[i]);
     memoryDiv.innerHTML = `${address}: ${content}`;
     if (i === PC)
       memoryDiv.textContent = `→ ${memoryDiv.textContent}`;  // Adiciona uma seta à esquerda
@@ -303,7 +304,7 @@ function handleMemoryEvent(event)
       document.getElementById('mem-edit-pos').textContent = formatRegister(memEditPos);
       const inputField = document.getElementById('promptInput');
       const val = Memory[memEditPos];
-      inputField.value = formatRegister(val);
+      inputField.value = formatData(val);
       inputField.select();
 
       // init dialog
@@ -317,7 +318,7 @@ function handleMemoryEvent(event)
 function handleMemoryEventKeyboard(event)
   {
   if ( event.target.matches('.memory') && (event.type === "keydown") &&
-    (/^[0-9a-fA-F]$|^Enter$/.test(event.key)) )
+    (/^[0-9a-fA-F-]$|^Enter$/.test(event.key)) )
     {
     memEditContainer = event.target.id;  // this is a global var set to finish the prompt
     
@@ -375,10 +376,10 @@ function submitPromptModal()
           
   if (newValue !== null)
       {
-      const numericValue = parseInt(newValue, displayMode === "HEX" ? 16 : 10);
+      const numericValue = parseData(newValue);
       if ( !isNaN(numericValue) )
         {
-        Memory[memEditPos] = clampValue(numericValue,0,255);
+        Memory[memEditPos] = numericValue;
         memEditPos = 0xFF & (memEditPos + 1);
         }
       }
@@ -498,6 +499,19 @@ function formatRegisterLog(number) {
         return number.toString();  // Returns the number in decimal
 }
 
+// exibe dado (memória / AC): em decimal, como inteiro com sinal (complemento de 2)
+function formatData(number) {
+  if (displayMode === "HEX" || !signedMode)
+    return formatRegister(number);
+  return (number > 127 ? number - 256 : number).toString();
+}
+
+// lê dado digitado no formato atual; em decimal aceita negativos (-128..255)
+function parseData(text) {
+  const value = parseInt(text, displayMode === "HEX" ? 16 : 10);
+  return isNaN(value) ? value : clampValue(value < 0 ? Math.max(value, -128) + 256 : value);
+}
+
 function clampValue(value) {
   return Math.max(0, Math.min(255, value));
 }
@@ -505,7 +519,7 @@ function clampValue(value) {
 // atualiza na página o valor atual dos registradores e contadores
 function updateRegisters() {
   document.getElementById('pcInput').value = formatRegister(PC);
-  document.getElementById('accumulatorInput').value = formatRegister(accumulator);
+  document.getElementById('accumulatorInput').value = formatData(accumulator);
   document.getElementById('riInput').value = formatRegister(RI);
   document.getElementById('lastMnemonic').textContent = disassemble(lastPC);
   document.getElementById('nFlag').checked = flagN;
@@ -529,7 +543,7 @@ document.getElementById('pcInput').addEventListener('change', function () {
 });
 
 document.getElementById('accumulatorInput').addEventListener('change', function () {
-  accumulator = clampValue(parseInt(this.value, displayMode === "HEX" ? 16 : 10));
+  accumulator = parseData(this.value);
   updateNZ();
   updateRegisters();
 });
@@ -539,6 +553,13 @@ document.getElementById('breakPoint').addEventListener('change', function () {
   updateMemoryDisplay('leftMemory');
   updateMemoryDisplay('rightMemory');
 });
+
+function changeSignedMode(checked) {
+  signedMode = checked;
+  updateMemoryDisplay('leftMemory');
+  updateMemoryDisplay('rightMemory');
+  updateRegisters();
+}
 
 function changeDisplayMode() {
   displayMode = (displayMode === "HEX" ? "DEC" : "HEX");
